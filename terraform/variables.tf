@@ -186,7 +186,11 @@ variable "fabric_sku" {
 # Budget
 # ---------------------------------------------------------------------------
 variable "budget_amount" {
-  description = "Monthly budget for the resource group, in the billing currency."
+  description = <<-EOT
+    Monthly budget for the resource group, in the subscription's billing currency.
+    Check the currency in Cost Management first. 450 AED is about 122 USD, and the
+    alerts would fire almost straight away.
+  EOT
   type        = number
   default     = 450
 }
@@ -202,6 +206,11 @@ variable "budget_start_date" {
 }
 
 variable "budget_emails" {
-  description = "Who gets the 50/80/100% budget alerts."
+  description = "Who gets the budget alerts (50/80/100% actual, 100% forecast). Owners of the resource group get them too."
   type        = list(string)
+
+  validation {
+    condition     = length(var.budget_emails) > 0
+    error_message = "budget_emails needs at least one address."
+  }
 }
