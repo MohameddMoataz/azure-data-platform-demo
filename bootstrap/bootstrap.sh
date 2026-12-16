@@ -119,7 +119,7 @@ ask DBW_NAME "Existing Databricks workspace name" "dbw-${PREFIX}-${NAME_SUFFIX}"
 ask DBW_RG "Databricks workspace resource group" "$RESOURCE_GROUP"
 ask_optional CATALOG_GROUP "Databricks account group for the demo catalog"
 
-ask FABRIC_SKU "Fabric capacity SKU" "F4" '^F(2|4|8|16|32|64)$' "One of F2, F4, F8, F16, F32, F64."
+ask FABRIC_SKU "Fabric capacity SKU (F2 to build, resize for demo day)" "F2" '^F(2|4|8|16|32|64)$' "One of F2, F4, F8, F16, F32, F64."
 ask BUDGET_AMOUNT "Monthly budget amount" "450" '^[0-9]+$' "Whole number."
 ask BUDGET_EMAILS "Budget alert emails, comma-separated" "$ME_MAIL"
 ask_optional PURVIEW_PRINCIPAL_ID "Purview managed identity object ID"

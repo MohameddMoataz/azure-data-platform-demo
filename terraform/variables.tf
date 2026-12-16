@@ -193,9 +193,12 @@ variable "enable_fabric" {
 # Fabric
 # ---------------------------------------------------------------------------
 variable "fabric_sku" {
-  description = "Fabric capacity size."
+  description = <<-EOT
+    Fabric capacity size. F2 is plenty while we build and costs half of F4. Resizing is
+    done in place (no data loss), so move up to F4 or F8 for demo day if it feels slow.
+  EOT
   type        = string
-  default     = "F4"
+  default     = "F2"
 
   validation {
     condition     = contains(["F2", "F4", "F8", "F16", "F32", "F64"], var.fabric_sku)

@@ -20,7 +20,7 @@ databricks_workspace_name           = "dbw-dpdemo-x01"
 databricks_workspace_resource_group = "rg-data-platform-demo"
 catalog_access_group                = null # e.g. "demo-developers" (account-level group)
 
-fabric_sku = "F4"
+fabric_sku = "F2"
 
 budget_amount     = 450
 budget_start_date = "2026-12-01T00:00:00Z"
