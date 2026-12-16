@@ -38,6 +38,8 @@ resource "azurerm_storage_container" "lake" {
 # Data Factory (uses its managed identity for the lake and Key Vault)
 # ---------------------------------------------------------------------------
 resource "azurerm_data_factory" "adf" {
+  count = var.enable_data_factory ? 1 : 0
+
   name                = "adf-${var.prefix}-${var.name_suffix}"
   resource_group_name = local.rg_name
   location            = var.location

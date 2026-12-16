@@ -22,9 +22,10 @@ resource "azurerm_role_assignment" "extra_adls" {
 }
 
 resource "azurerm_role_assignment" "adf_adls" {
+  count                = var.enable_data_factory ? 1 : 0
   scope                = azurerm_storage_account.adls.id
   role_definition_name = "Storage Blob Data Contributor"
-  principal_id         = azurerm_data_factory.adf.identity[0].principal_id
+  principal_id         = azurerm_data_factory.adf[0].identity[0].principal_id
 }
 
 resource "azurerm_role_assignment" "uc_connector_adls" {
@@ -51,7 +52,8 @@ resource "azurerm_role_assignment" "team_kv" {
 }
 
 resource "azurerm_role_assignment" "adf_kv" {
+  count                = var.enable_data_factory ? 1 : 0
   scope                = azurerm_key_vault.kv.id
   role_definition_name = "Key Vault Secrets User"
-  principal_id         = azurerm_data_factory.adf.identity[0].principal_id
+  principal_id         = azurerm_data_factory.adf[0].identity[0].principal_id
 }

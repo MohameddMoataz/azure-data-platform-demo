@@ -169,6 +169,27 @@ variable "catalog_access_group" {
 }
 
 # ---------------------------------------------------------------------------
+# Optional services
+# ---------------------------------------------------------------------------
+variable "enable_data_factory" {
+  description = <<-EOT
+    Create Azure Data Factory. Fabric pipelines and Databricks jobs can already orchestrate,
+    so leave this on only if the demo needs ADF itself. Turning it off later deletes the factory.
+  EOT
+  type        = bool
+  default     = true
+}
+
+variable "enable_fabric" {
+  description = <<-EOT
+    Create the Fabric capacity. Turning it off later deletes the capacity, which soft-deletes
+    every Fabric item assigned to it. To stop paying while idle, pause it instead (scripts/fabric.sh).
+  EOT
+  type        = bool
+  default     = true
+}
+
+# ---------------------------------------------------------------------------
 # Fabric
 # ---------------------------------------------------------------------------
 variable "fabric_sku" {
