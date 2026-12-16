@@ -115,12 +115,12 @@ ask STATE_ACCOUNT "State storage account name" "$DEFAULT_STATE" '^[a-z0-9]{3,24}
 ask TEAM_UPNS "Team UPNs, comma-separated (Fabric capacity admins, Key Vault admins, lake read/write)" "$ME_UPN"
 ask_optional DEV_PRINCIPALS "Developer UPNs or group object IDs for data lake read/write, comma-separated"
 
-ask DBW_NAME "Existing Databricks workspace name" "dbw-${PREFIX}-${NAME_SUFFIX}"
+ask DBW_NAME "Existing Databricks workspace name" "dbw-${PREFIX}-${NAME_SUFFIX}" '^[A-Za-z0-9_-]{3,64}$' "3-64 letters, numbers, hyphens or underscores (no + or spaces)."
 ask DBW_RG "Databricks workspace resource group" "$RESOURCE_GROUP"
 ask_optional CATALOG_GROUP "Databricks account group for the demo catalog"
 
 ask FABRIC_SKU "Fabric capacity SKU (F2 to build, resize for demo day)" "F2" '^F(2|4|8|16|32|64)$' "One of F2, F4, F8, F16, F32, F64."
-ask BUDGET_AMOUNT "Monthly budget amount" "450" '^[0-9]+$' "Whole number."
+ask BUDGET_AMOUNT "Monthly budget amount, in the subscription's billing currency (check AED or USD in Cost Management)" "450" '^[0-9]+$' "Whole number."
 ask BUDGET_EMAILS "Budget alert emails, comma-separated" "$ME_MAIL"
 ask_optional PURVIEW_PRINCIPAL_ID "Purview managed identity object ID"
 if [[ -n "$PURVIEW_PRINCIPAL_ID" && ! "$PURVIEW_PRINCIPAL_ID" =~ $GUID_RE ]]; then
@@ -138,6 +138,8 @@ IFS=',' read -ra TEAM_ARR <<< "$TEAM_UPNS"
 for upn in "${TEAM_ARR[@]}"; do
   upn="$(trim "$upn")"
   [[ -z "$upn" ]] && continue
+  # Team entries become Fabric capacity admins, which takes UPNs, not object IDs.
+  [[ "$upn" == *@* ]] || die "Team member '$upn' must be a UPN (name@domain). Put groups under developers instead."
   oid="$(resolve_principal "$upn")"
   TEAM_OIDS+=("$oid")
   TEAM_BLOCK+="  { upn = \"$upn\", object_id = \"$oid\" },"$'\n'
@@ -160,6 +162,58 @@ fi
 if ! az resource show -g "$DBW_RG" -n "$DBW_NAME" --resource-type Microsoft.Databricks/workspaces >/dev/null 2>&1; then
   echo "  Note: Databricks workspace '$DBW_NAME' not found in '$DBW_RG' yet. terraform plan will fail until it exists."
 fi
+
+# --- Preflight checks (warnings only) ----------------------------------------------------
+# These catch the things that otherwise fail halfway through terraform apply.
+echo
+echo "Preflight checks"
+WARNINGS=0
+warn() { echo "  WARNING: $*"; WARNINGS=$((WARNINGS + 1)); }
+
+# 1. Terraform and this script create role assignments. Contributor can't do that.
+ME_OID="$(azv ad signed-in-user show --query id -o tsv)"
+RG_ID="$(azv group show -n "$RESOURCE_GROUP" --query id -o tsv)"
+MY_ROLES="$(azv role assignment list --assignee "$ME_OID" --scope "$RG_ID" --include-inherited --include-groups --query "[].roleDefinitionName" -o tsv 2>/dev/null || true)"
+if grep -qx "Owner" <<< "$MY_ROLES" || grep -qx "User Access Administrator" <<< "$MY_ROLES"; then
+  echo "  OK   You can create role assignments on $RESOURCE_GROUP."
+else
+  warn "You don't appear to be Owner (or User Access Administrator) on $RESOURCE_GROUP. Roles found: ${MY_ROLES//$'\n'/, }. Role assignments in bootstrap and terraform apply will fail."
+fi
+
+# 2. The provider block turns off automatic registration, so these must already be registered.
+for rp in Microsoft.Storage Microsoft.KeyVault Microsoft.DataFactory Microsoft.Fabric Microsoft.Databricks; do
+  st="$(azv provider show -n "$rp" --query registrationState -o tsv 2>/dev/null || echo Unknown)"
+  if [[ "$st" == "Registered" ]]; then
+    echo "  OK   $rp registered."
+  else
+    warn "$rp is '$st'. Someone with subscription rights needs to register it."
+  fi
+done
+
+# 3. vCPU quota for the shared cluster: driver + workers, all the same VM size.
+#    Keep these in step with node_type and workers in terraform/variables.tf.
+NODE_TYPE="Standard_D4ds_v5"
+NODES=3
+SKU_INFO="$(azv vm list-skus -l "$LOCATION" --size "$NODE_TYPE" --resource-type virtualMachines \
+  --query "[?name=='$NODE_TYPE'] | [0].[family, capabilities[?name=='vCPUs'].value | [0]]" -o tsv 2>/dev/null || true)"
+FAMILY="$(cut -f1 <<< "$SKU_INFO")"
+VCPUS="$(cut -f2 <<< "$SKU_INFO")"
+if [[ -n "$FAMILY" && -n "$VCPUS" ]]; then
+  NEED=$((VCPUS * NODES))
+  for q in "$FAMILY" cores; do
+    used=""; limit=""
+    read -r used limit < <(azv vm list-usage -l "$LOCATION" --query "[?name.value=='$q'] | [0].[currentValue, limit]" -o tsv 2>/dev/null || true) || true
+    if [[ -n "${limit:-}" ]] && (( limit - used >= NEED )); then
+      echo "  OK   Quota $q in $LOCATION: $used of $limit used, cluster needs $NEED."
+    else
+      warn "Quota $q in $LOCATION: ${used:-?} of ${limit:-?} used, cluster needs $NEED vCPU. Request more quota or use a smaller node_type."
+    fi
+  done
+else
+  warn "Could not look up $NODE_TYPE in $LOCATION. Check the VM size is available there."
+fi
+
+(( WARNINGS == 0 )) || echo "  $WARNINGS warning(s). You can carry on, but expect terraform apply to fail until they're fixed."
 
 # --- Summary ------------------------------------------------------------------------
 cat <<EOF
