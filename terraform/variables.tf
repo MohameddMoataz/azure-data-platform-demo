@@ -110,6 +110,16 @@ variable "databricks_workspace_resource_group" {
   default     = null
 }
 
+variable "spark_version" {
+  description = <<-EOT
+    Databricks runtime for the shared cluster, e.g. "16.4.x-scala2.12". Null uses the latest LTS
+    at plan time. Pin it once we've rehearsed, so a new LTS release can't change the runtime
+    between the dry run and the demo.
+  EOT
+  type        = string
+  default     = null
+}
+
 variable "node_type" {
   description = "VM size for the shared cluster (driver and workers)."
   type        = string
@@ -147,6 +157,17 @@ variable "warehouse_auto_stop_mins" {
   validation {
     condition     = var.warehouse_auto_stop_mins >= 1
     error_message = "warehouse_auto_stop_mins must be at least 1 (0 would disable auto-stop)."
+  }
+}
+
+variable "warehouse_size" {
+  description = "Serverless SQL warehouse size. 2X-Small is enough for demo queries and dashboards."
+  type        = string
+  default     = "2X-Small"
+
+  validation {
+    condition     = contains(["2X-Small", "X-Small", "Small", "Medium"], var.warehouse_size)
+    error_message = "warehouse_size must be one of 2X-Small, X-Small, Small, Medium."
   }
 }
 
