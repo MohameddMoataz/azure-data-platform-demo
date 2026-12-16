@@ -1,0 +1,9 @@
+# Reference only. bootstrap/bootstrap.sh generates the real backend.hcl (git-ignored).
+# Used as: terraform init -backend-config=../backend.hcl
+
+storage_account_name = "stdpdemotfx01"
+container_name       = "tfstate"
+key                  = "demo.tfstate"
+use_azuread_auth     = true # Entra ID; the state account has Shared Key disabled
+subscription_id      = "00000000-0000-0000-0000-000000000000"
+tenant_id            = "00000000-0000-0000-0000-000000000000"

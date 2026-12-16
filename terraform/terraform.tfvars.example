@@ -1,0 +1,27 @@
+# Reference only. bootstrap/bootstrap.sh generates the real terraform.tfvars
+# (git-ignored) and shares it with the team through the state storage account.
+
+subscription_id     = "00000000-0000-0000-0000-000000000000"
+resource_group_name = "rg-data-platform-demo"
+location            = "northeurope" # match the Purview account's region if you use Purview data quality
+
+prefix      = "dpdemo"
+name_suffix = "x01"
+
+team_members = [
+  { upn = "user1@contoso.com", object_id = "00000000-0000-0000-0000-000000000001" },
+  { upn = "user2@contoso.com", object_id = "00000000-0000-0000-0000-000000000002" },
+]
+
+extra_storage_contributor_ids = [] # developers or a developer group
+purview_principal_id          = null
+
+databricks_workspace_name           = "dbw-dpdemo-x01"
+databricks_workspace_resource_group = "rg-data-platform-demo"
+catalog_access_group                = null # e.g. "demo-developers" (account-level group)
+
+fabric_sku = "F4"
+
+budget_amount     = 450
+budget_start_date = "2026-12-01T00:00:00Z"
+budget_emails     = ["user1@contoso.com"]
