@@ -194,16 +194,18 @@ done
 #    Keep these in step with node_type and workers in terraform/variables.tf.
 NODE_TYPE="Standard_D4ds_v5"
 NODES=3
-SKU_INFO="$(azv vm list-skus -l "$LOCATION" --size "$NODE_TYPE" --resource-type virtualMachines \
-  --query "[?name=='$NODE_TYPE'] | [0].[family, capabilities[?name=='vCPUs'].value | [0]]" -o tsv 2>/dev/null || true)"
-FAMILY="$(cut -f1 <<< "$SKU_INFO")"
-VCPUS="$(cut -f2 <<< "$SKU_INFO")"
-if [[ -n "$FAMILY" && -n "$VCPUS" ]]; then
+# Query a list of rows ([?...].[a, b]) so tsv prints "a<TAB>b" on one line.
+# A single flat list ([0].[a, b]) would print one value per line instead.
+SKU_ROW="$(azv vm list-skus -l "$LOCATION" --size "$NODE_TYPE" --resource-type virtualMachines \
+  --query "[?name=='$NODE_TYPE'].[family, capabilities[?name=='vCPUs'].value | [0]]" -o tsv 2>/dev/null | head -n1 || true)"
+FAMILY="$(cut -f1 <<< "$SKU_ROW")"
+VCPUS="$(cut -s -f2 <<< "$SKU_ROW")"
+if [[ -n "$FAMILY" && "$VCPUS" =~ ^[0-9]+$ ]]; then
   NEED=$((VCPUS * NODES))
   for q in "$FAMILY" cores; do
     used=""; limit=""
-    read -r used limit < <(azv vm list-usage -l "$LOCATION" --query "[?name.value=='$q'] | [0].[currentValue, limit]" -o tsv 2>/dev/null || true) || true
-    if [[ -n "${limit:-}" ]] && (( limit - used >= NEED )); then
+    read -r used limit < <(azv vm list-usage -l "$LOCATION" --query "[?name.value=='$q'].[currentValue, limit]" -o tsv 2>/dev/null | head -n1 || true) || true
+    if [[ "${used:-}" =~ ^[0-9]+$ && "${limit:-}" =~ ^[0-9]+$ ]] && (( limit - used >= NEED )); then
       echo "  OK   Quota $q in $LOCATION: $used of $limit used, cluster needs $NEED."
     else
       warn "Quota $q in $LOCATION: ${used:-?} of ${limit:-?} used, cluster needs $NEED vCPU. Request more quota or use a smaller node_type."
