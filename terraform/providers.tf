@@ -29,6 +29,19 @@ data "azurerm_databricks_workspace" "dbw" {
   resource_group_name = coalesce(var.databricks_workspace_resource_group, var.resource_group_name)
 }
 
+# Warn (not fail) at plan time if the existing workspace doesn't match what this code needs.
+check "databricks_workspace" {
+  assert {
+    condition     = contains(["premium", "trial"], lower(data.azurerm_databricks_workspace.dbw.sku))
+    error_message = "The Databricks workspace is not Premium (or a Premium trial). Unity Catalog, cluster policies and the serverless SQL warehouse need Premium."
+  }
+
+  assert {
+    condition     = replace(lower(data.azurerm_databricks_workspace.dbw.location), " ", "") == replace(lower(var.location), " ", "")
+    error_message = "The Databricks workspace is in a different region from the data lake. It works, but every query pays cross-region latency and egress."
+  }
+}
+
 # Authenticates with your Azure CLI login. You must be an admin of the workspace.
 provider "databricks" {
   host                        = "https://${data.azurerm_databricks_workspace.dbw.workspace_url}"

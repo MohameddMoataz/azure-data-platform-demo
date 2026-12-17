@@ -1,0 +1,33 @@
+# Runs on every pull request and push to main. No Azure credentials needed:
+# it only checks formatting, syntax and the shell scripts, it never plans or applies.
+name: terraform-check
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.10.5
+
+      - name: terraform fmt
+        run: terraform fmt -check -recursive -diff terraform
+
+      - name: terraform validate
+        working-directory: terraform
+        run: |
+          terraform init -backend=false -input=false
+          terraform validate
+
+      - name: shellcheck
+        run: shellcheck bootstrap/*.sh scripts/*.sh

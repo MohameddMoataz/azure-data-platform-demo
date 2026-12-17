@@ -40,7 +40,7 @@ resource "databricks_cluster_policy" "demo" {
 # ---------------------------------------------------------------------------
 resource "databricks_cluster" "shared" {
   cluster_name            = "${var.prefix}-shared"
-  spark_version           = data.databricks_spark_version.lts.id
+  spark_version           = coalesce(var.spark_version, data.databricks_spark_version.lts.id)
   node_type_id            = var.node_type
   driver_node_type_id     = var.node_type
   num_workers             = var.workers
@@ -59,7 +59,7 @@ resource "databricks_cluster" "shared" {
 # ---------------------------------------------------------------------------
 resource "databricks_sql_endpoint" "serverless" {
   name                      = "${var.prefix}-serverless"
-  cluster_size              = "2X-Small"
+  cluster_size              = var.warehouse_size
   min_num_clusters          = 1
   max_num_clusters          = 1
   auto_stop_mins            = var.warehouse_auto_stop_mins

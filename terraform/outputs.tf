@@ -4,7 +4,7 @@ output "storage_account_name" {
 }
 
 output "data_factory_name" {
-  value = azurerm_data_factory.adf.name
+  value = var.enable_data_factory ? azurerm_data_factory.adf[0].name : null
 }
 
 output "key_vault_name" {
@@ -13,7 +13,7 @@ output "key_vault_name" {
 
 output "fabric_capacity_name" {
   description = "Assign the Fabric workspace to this capacity."
-  value       = azurerm_fabric_capacity.fc.name
+  value       = var.enable_fabric ? azurerm_fabric_capacity.fc[0].name : null
 }
 
 output "databricks_workspace_url" {

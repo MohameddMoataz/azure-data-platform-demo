@@ -110,6 +110,16 @@ variable "databricks_workspace_resource_group" {
   default     = null
 }
 
+variable "spark_version" {
+  description = <<-EOT
+    Databricks runtime for the shared cluster, e.g. "16.4.x-scala2.12". Null uses the latest LTS
+    at plan time. Pin it once we've rehearsed, so a new LTS release can't change the runtime
+    between the dry run and the demo.
+  EOT
+  type        = string
+  default     = null
+}
+
 variable "node_type" {
   description = "VM size for the shared cluster (driver and workers)."
   type        = string
@@ -150,6 +160,17 @@ variable "warehouse_auto_stop_mins" {
   }
 }
 
+variable "warehouse_size" {
+  description = "Serverless SQL warehouse size. 2X-Small is enough for demo queries and dashboards."
+  type        = string
+  default     = "2X-Small"
+
+  validation {
+    condition     = contains(["2X-Small", "X-Small", "Small", "Medium"], var.warehouse_size)
+    error_message = "warehouse_size must be one of 2X-Small, X-Small, Small, Medium."
+  }
+}
+
 variable "enable_unity_catalog" {
   description = "Create the storage credential, external locations and demo catalog. Needs a Unity Catalog-enabled workspace."
   type        = bool
@@ -169,12 +190,36 @@ variable "catalog_access_group" {
 }
 
 # ---------------------------------------------------------------------------
+# Optional services
+# ---------------------------------------------------------------------------
+variable "enable_data_factory" {
+  description = <<-EOT
+    Create Azure Data Factory. Fabric pipelines and Databricks jobs can already orchestrate,
+    so leave this on only if the demo needs ADF itself. Turning it off later deletes the factory.
+  EOT
+  type        = bool
+  default     = true
+}
+
+variable "enable_fabric" {
+  description = <<-EOT
+    Create the Fabric capacity. Turning it off later deletes the capacity, which soft-deletes
+    every Fabric item assigned to it. To stop paying while idle, pause it instead (scripts/fabric.sh).
+  EOT
+  type        = bool
+  default     = true
+}
+
+# ---------------------------------------------------------------------------
 # Fabric
 # ---------------------------------------------------------------------------
 variable "fabric_sku" {
-  description = "Fabric capacity size."
+  description = <<-EOT
+    Fabric capacity size. F2 is plenty while we build and costs half of F4. Resizing is
+    done in place (no data loss), so move up to F4 or F8 for demo day if it feels slow.
+  EOT
   type        = string
-  default     = "F4"
+  default     = "F2"
 
   validation {
     condition     = contains(["F2", "F4", "F8", "F16", "F32", "F64"], var.fabric_sku)
@@ -186,7 +231,11 @@ variable "fabric_sku" {
 # Budget
 # ---------------------------------------------------------------------------
 variable "budget_amount" {
-  description = "Monthly budget for the resource group, in the billing currency."
+  description = <<-EOT
+    Monthly budget for the resource group, in the subscription's billing currency.
+    Check the currency in Cost Management first. 450 AED is about 122 USD, and the
+    alerts would fire almost straight away.
+  EOT
   type        = number
   default     = 450
 }
@@ -202,6 +251,11 @@ variable "budget_start_date" {
 }
 
 variable "budget_emails" {
-  description = "Who gets the 50/80/100% budget alerts."
+  description = "Who gets the budget alerts (50/80/100% actual, 100% forecast). Owners of the resource group get them too."
   type        = list(string)
+
+  validation {
+    condition     = length(var.budget_emails) > 0
+    error_message = "budget_emails needs at least one address."
+  }
 }
